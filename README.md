@@ -69,7 +69,7 @@ Loaded from `<pi-agent-dir>/pi-radiance.json` and overridden by
 | `notifyOnEviction` | `true` | Warn if the currently selected model is evicted or parked while idle. |
 | `notifyOnOtherLoad` | `true` | Notify when another model is loaded or restored from parked on the server. |
 | `notifyOnCatalogChange` | `false` | Notify when the server's model list or probed capabilities change (the catalog still updates silently when `false`). |
-| `notifyThinkingLevel` | `true` | Warn when the selected Pi thinking level is not accepted by the active model's `reasoning_efforts`. |
+| `notifyThinkingLevel` | `true` | Warn when Pi's thinking level isn't in the active model's `reasoning_efforts`. (Requests are remapped to the nearest accepted effort regardless of this setting.) |
 | `preferWarmModel` | `true` | Automatically start new/resumed sessions on an already-loaded model (respecting `enabledModels` and context window size). |
 | `showFleet` | `true` | Include GPU telemetry from `GET /admin/fleet` in `/radiance` output. |
 | `enabled` | `true` | Set to `false` to disable the extension. |
