@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 448" width="1120" height="448" role="img" aria-label="pi-radiance model selector and status bar">
+  <defs>
+    <style>
+      .mono {
+        font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', ui-monospace, Menlo, Monaco, Consolas, monospace;
+        font-size: 18px;
+        white-space: pre;
+      }
+      .fg { fill: #f0f2f5; }
+      .muted { fill: #9ba3b0; }
+      .dim { fill: #7c8492; }
+      .accent { fill: #b49cff; }
+      .green { fill: #79c78a; }
+    </style>
+  </defs>
+
+  <!-- Terminal frame -->
+  <rect x="0.5" y="0.5" width="1119" height="447" rx="12" fill="#090b0e" stroke="#232832" stroke-width="1" />
+
+  <!-- Prompt + cursor -->
+  <text x="18" y="34" class="mono fg">&gt;</text>
+  <rect x="36" y="16" width="11" height="22" fill="#f0f2f5" />
+
+  <!-- Model list -->
+  <text x="18" y="84" class="mono"><tspan class="accent">→ ✓ mistral-nano</tspan><tspan class="muted"> (mistral-nano · ● loaded) [local]</tspan></text>
+  <text x="18" y="110" class="mono"><tspan class="fg">    gemma</tspan><tspan class="muted"> (gemma · ○ cold) [local]</tspan></text>
+  <text x="18" y="136" class="mono"><tspan class="fg">    glimmer</tspan><tspan class="muted"> (glimmer · ○ cold) [local]</tspan></text>
+  <text x="18" y="162" class="mono"><tspan class="fg">    qwen</tspan><tspan class="muted"> (qwen · ○ cold) [local] · default</tspan></text>
+  <text x="18" y="188" class="mono"><tspan class="fg">    qwen-27b</tspan><tspan class="muted"> (qwen-27b · ○ cold) [local]</tspan></text>
+  <text x="18" y="214" class="mono"><tspan class="fg">    qwen-35b</tspan><tspan class="muted"> (qwen-35b · ○ cold) [local]</tspan></text>
+
+  <!-- Selected model details & hints -->
+  <text x="36" y="262" class="mono muted">Model Name: mistral-nano · ● loaded</text>
+  <text x="36" y="304" class="mono green">Model catalogs refreshed.</text>
+  <text x="36" y="346" class="mono muted">Enter to select · Ctrl+S to set as default · Escape/Ctrl+C to cancel</text>
+
+  <!-- Divider -->
+  <line x1="18" y1="366" x2="1102" y2="366" stroke="#6aa0c8" stroke-width="1.5" />
+
+  <!-- Footer -->
+  <text x="18" y="388" class="mono dim">~</text>
+  <text x="18" y="412" class="mono muted">0.0%/1.0M (auto)</text>
+  <text x="1102" y="412" class="mono muted" text-anchor="end">mistral-nano • high</text>
+
+  <text x="18" y="436" class="mono"><tspan class="dim">rad </tspan><tspan class="green">● loaded</tspan><tspan class="dim"> · 1 up/5 cold</tspan></text>
+</svg>

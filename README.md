@@ -3,6 +3,7 @@
 A lightweight [Pi](https://pi.dev) extension for the
 [Radiance](https://codeberg.org/StillDeadcode/radiance) inference engine.
 
+![pi-radiance model selector and status bar](https://raw.githubusercontent.com/laurenthuberdeau/pi-radiance/master/assets/preview.svg)
 
 - **Dynamic model listing**: Populates Pi's model list with the models listed by Radiance.
 - **Real-time status**: Shows current model states (loaded/unloaded).

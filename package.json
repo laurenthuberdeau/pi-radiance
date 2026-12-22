@@ -29,7 +29,8 @@
   "pi": {
     "extensions": [
       "./radiance.ts"
-    ]
+    ],
+    "image": "https://raw.githubusercontent.com/laurenthuberdeau/pi-radiance/master/assets/preview.svg"
   },
   "engines": {
     "node": ">=20.3.0"
