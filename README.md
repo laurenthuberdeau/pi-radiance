@@ -3,7 +3,7 @@
 A lightweight [Pi](https://pi.dev) extension for [Radiance](https://codeberg.org/StillDeadcode/radiance) multi-model inference servers.
 
 - **Dynamic model catalog**: Populates your configured provider's models from `GET /v1/models` (filtering out non-chat/virtual models) and maps context windows, supported modalities, and `reasoning_efforts`.
-- **Periodic polling**: Polls `/v1/models` every 20s (4s while the active model is non-resident or any model is loading) and keeps `/model` sorted with resident models first.
+- **Periodic polling**: Polls `/v1/models` every 20s (4s while the active model is non-resident or any model is loading) to track model status in real-time.
 - **Warm-model startup**: Starts sessions on an already-resident model when available so you avoid cold loads and evicting other users.
 - **Status & guardrails**: Shows live footer status (`rad ● <model> · N up/M cold`), warns on cold/parked/evicted models, rewrites unsupported `reasoning_effort` values to the nearest accepted level, and provides `/radiance` for a full model + GPU fleet table.
 - **Read-only by design**: Only issues `GET` requests (`/v1/models` and `/admin/fleet`); never triggers loads, unloads, or idle-TTL resets.
@@ -40,7 +40,7 @@ Connection details (`baseUrl`, `api`, `apiKey`) are read from `<pi-agent-dir>/mo
 }
 ```
 
-If you use `enabledModels` in `<pi-agent-dir>/settings.json`, include a wildcard for your provider (e.g. `"local/*"`) so dynamically discovered Radiance models appear in `/model`:
+If you use `enabledModels` in `<pi-agent-dir>/settings.json`, include a wildcard for your provider (e.g. `"local/*"`) so dynamically discovered models appear in `/model`:
 
 ```json
 {
@@ -70,4 +70,4 @@ Loaded from `<pi-agent-dir>/pi-radiance.json` and overridden by `<project>/.pi/p
 ## Usage
 
 - `/radiance [filter]` — Show all models, states (`resident`/`loading`/`parked`/`cold`/`failed`), context sizes, tensor parallelism, capabilities, and GPU fleet stats.
-- `/model` — Browse live models with resident models sorted first.
+- `/model` — Browse live models discovered from the Radiance server.

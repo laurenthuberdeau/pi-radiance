@@ -67,12 +67,14 @@ interface ModelsJsonProvider {
 	baseUrl?: string;
 	api?: Api;
 	apiKey?: string;
+	headers?: Record<string, string | null>;
 }
 
 interface RadianceConfig extends UserConfig {
 	baseUrl: string;
 	api: Api;
 	apiKey: string;
+	headers?: Record<string, string>;
 }
 
 const DEFAULTS: UserConfig = {
@@ -112,7 +114,35 @@ async function readJsonFile<T>(path: string): Promise<T | undefined> {
 	}
 }
 
-async function loadConfig(cwd?: string): Promise<RadianceConfig> {
+function resolveEnvValue(raw: string | undefined): string {
+	const value = raw?.trim() ?? "";
+	if (!value || value.startsWith("!")) return "";
+	if (value.includes("$")) {
+		const expanded = value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (_, a, b) => process.env[a ?? b] ?? "");
+		return expanded.trim();
+	}
+	return value;
+}
+
+function mergeHeaders(
+	...sources: Array<Record<string, string | null> | undefined>
+): Record<string, string> | undefined {
+	const byLower = new Map<string, [string, string]>();
+	for (const src of sources) {
+		for (const [name, raw] of Object.entries(src ?? {})) {
+			const lower = name.toLowerCase();
+			if (raw === null) {
+				byLower.delete(lower);
+			} else if (typeof raw === "string") {
+				const resolved = resolveEnvValue(raw);
+				if (resolved) byLower.set(lower, [name, resolved]);
+			}
+		}
+	}
+	return byLower.size > 0 ? Object.fromEntries(byLower.values()) : undefined;
+}
+
+async function loadConfig(cwd?: string, ctx?: ExtensionContext): Promise<RadianceConfig> {
 	const agentDir = getAgentDir();
 	const globalCfg = (await readJsonFile<Partial<UserConfig>>(join(agentDir, CONFIG_FILE))) ?? {};
 	const projectCfg = cwd ? ((await readJsonFile<Partial<UserConfig>>(join(cwd, CONFIG_DIR_NAME, CONFIG_FILE))) ?? {}) : {};
@@ -122,6 +152,18 @@ async function loadConfig(cwd?: string): Promise<RadianceConfig> {
 	const modelsJson = await readJsonFile<{ providers?: Record<string, ModelsJsonProvider> }>(join(agentDir, "models.json"));
 	const providerCfg = modelsJson?.providers?.[provider];
 
+	let apiKey = resolveEnvValue(providerCfg?.apiKey);
+	let headers = mergeHeaders(providerCfg?.headers);
+	if (ctx) {
+		try {
+			const resolved = await ctx.modelRegistry.getProviderAuth(provider);
+			if (resolved?.auth?.apiKey?.trim()) apiKey = resolved.auth.apiKey.trim();
+			if (resolved?.auth?.headers) headers = mergeHeaders(headers, resolved.auth.headers);
+		} catch {
+			// Fall back to startup-resolved auth.
+		}
+	}
+
 	return {
 		...merged,
 		provider,
@@ -129,7 +171,8 @@ async function loadConfig(cwd?: string): Promise<RadianceConfig> {
 		activePollMs: validInterval(merged.activePollMs, DEFAULTS.activePollMs),
 		baseUrl: toApiBase(providerCfg?.baseUrl ?? ""),
 		api: providerCfg?.api ?? "openai-completions",
-		apiKey: providerCfg?.apiKey?.trim() ?? "",
+		apiKey,
+		headers,
 	};
 }
 
@@ -138,7 +181,7 @@ function isConfigured(cfg: RadianceConfig): boolean {
 }
 
 function providerSignature(cfg: RadianceConfig): string {
-	return JSON.stringify([cfg.enabled, cfg.provider, cfg.baseUrl, cfg.api, cfg.apiKey]);
+	return JSON.stringify([cfg.enabled, cfg.provider, cfg.baseUrl, cfg.api]);
 }
 
 // ---------------------------------------------------------------------------
@@ -204,23 +247,24 @@ interface Snapshot {
 // HTTP (GET only)
 // ---------------------------------------------------------------------------
 
-function authHeaders(apiKey: string): Record<string, string> {
-	return {
-		Accept: "application/json",
-		...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-	};
+function authHeaders(apiKey: string, headers?: Record<string, string>): Record<string, string> {
+	const out: Record<string, string> = { Accept: "application/json", ...headers };
+	const hasAuth = Object.keys(out).some((k) => k.toLowerCase() === "authorization");
+	if (apiKey && !hasAuth) out.Authorization = `Bearer ${apiKey}`;
+	return out;
 }
 
 async function getJson<T>(
 	url: string,
 	apiKey: string,
+	headers: Record<string, string> | undefined,
 	timeoutMs: number,
 	externalSignal?: AbortSignal,
 ): Promise<{ ok: true; data: T } | { ok: false; status: number }> {
 	try {
 		const timeout = AbortSignal.timeout(timeoutMs);
 		const signal = externalSignal ? AbortSignal.any([timeout, externalSignal]) : timeout;
-		const res = await fetch(url, { method: "GET", headers: authHeaders(apiKey), signal });
+		const res = await fetch(url, { method: "GET", headers: authHeaders(apiKey, headers), signal });
 		if (!res.ok) return { ok: false, status: res.status };
 		return { ok: true, data: (await res.json()) as T };
 	} catch {
@@ -232,16 +276,28 @@ async function fetchSnapshot(
 	cfg: RadianceConfig,
 	signal?: AbortSignal,
 	timeoutMs = REQUEST_TIMEOUT_MS,
+	apiKeyOverride?: string,
 ): Promise<{ ok: true; snapshot: Snapshot } | { ok: false; error: string }> {
-	const res = await getJson<{ data?: ModelCard[] }>(`${cfg.baseUrl}/models`, cfg.apiKey, timeoutMs, signal);
+	const res = await getJson<{ data?: unknown[] }>(
+		`${cfg.baseUrl}/models`,
+		apiKeyOverride ?? cfg.apiKey,
+		cfg.headers,
+		timeoutMs,
+		signal,
+	);
 	if (!res.ok) return { ok: false, error: `models ${res.status || "unreachable"}` };
-	const cards = res.data?.data;
-	if (!Array.isArray(cards)) return { ok: false, error: "invalid /models response" };
+	const rawCards = res.data?.data;
+	if (!Array.isArray(rawCards)) return { ok: false, error: "invalid /models response" };
 
+	const cards = rawCards.filter(
+		(c): c is ModelCard => Boolean(c && typeof c === "object" && typeof (c as ModelCard).id === "string" && (c as ModelCard).id.length > 0),
+	);
 	const byId = new Map<string, ModelCard>();
 	for (const card of cards) {
 		byId.set(card.id, card);
-		for (const alias of card.aliases ?? []) byId.set(alias, card);
+		for (const alias of card.aliases ?? []) {
+			if (typeof alias === "string" && alias.length > 0) byId.set(alias, card);
+		}
 	}
 	return { ok: true, snapshot: { cards, byId, fetchedAt: Date.now() } };
 }
@@ -347,7 +403,6 @@ function cardsToModels(cards: ModelCard[], cfg: RadianceConfig): ProviderModelCo
 		const caps = card.capabilities ?? {};
 		const contextWindow = typeof card.max_model_len === "number" && card.max_model_len > 0 ? card.max_model_len : FALLBACK_CONTEXT;
 		const name = typeof card.metadata?.display_name === "string" ? card.metadata.display_name : card.id;
-		const resident = card.state === "resident";
 		return {
 			id: card.id,
 			name,
@@ -357,8 +412,6 @@ function cardsToModels(cards: ModelCard[], cfg: RadianceConfig): ProviderModelCo
 			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 			contextWindow,
 			maxTokens: Math.min(FALLBACK_MAX_TOKENS, contextWindow),
-			rank: resident ? -10 : card.state === "loading" || card.state === "parked" ? 0 : 10,
-			label: resident ? undefined : card.state ?? undefined,
 			...thinkingFrom(card),
 		} as ProviderModelConfig;
 	});
@@ -367,15 +420,6 @@ function cardsToModels(cards: ModelCard[], cfg: RadianceConfig): ProviderModelCo
 function capFingerprint(def: ProviderModelConfig): string {
 	const r = def as unknown as Record<string, unknown>;
 	return JSON.stringify([r.id, r.input ?? null, r.reasoning ?? null, r.thinkingLevelMap ?? null, r.contextWindow ?? null]);
-}
-
-function fullFingerprint(defs: ProviderModelConfig[]): string {
-	return JSON.stringify(
-		defs.map((d) => {
-			const r = d as unknown as Record<string, unknown>;
-			return [capFingerprint(d), r.rank ?? null, r.label ?? null];
-		}),
-	);
 }
 
 /** Returning undefined leaves pi's model list untouched on failed refresh (unlike [], which clears it). */
@@ -460,7 +504,6 @@ export default async function (pi: ExtensionAPI) {
 		pi.registerProvider(cfg.provider, {
 			api: cfg.api,
 			baseUrl: cfg.baseUrl,
-			...(cfg.apiKey ? { apiKey: cfg.apiKey } : {}),
 			models,
 			refreshModels,
 		});
@@ -496,8 +539,14 @@ export default async function (pi: ExtensionAPI) {
 		}
 		const myEpoch = epoch;
 		const activeCfg = cfg;
+		const credentialKey =
+			context.credential?.type === "api_key"
+				? context.credential.key
+				: context.credential?.type === "oauth"
+					? context.credential.access
+					: undefined;
 		const signal = AbortSignal.any([sessionAbort.signal, context.signal]);
-		const res = await fetchSnapshot(activeCfg, signal);
+		const res = await fetchSnapshot(activeCfg, signal, REQUEST_TIMEOUT_MS, credentialKey || activeCfg.apiKey);
 		if (!res.ok || !isCurrent(myEpoch, context.signal) || cfg !== activeCfg) {
 			return catalogDefs.length > 0 ? catalogDefs : NO_CHANGE;
 		}
@@ -510,13 +559,13 @@ export default async function (pi: ExtensionAPI) {
 	function syncCatalog(ctx: ExtensionContext, next: Snapshot) {
 		if (!isConfigured(cfg) || !ctx.isIdle()) return;
 		const defs = cardsToModels(next.cards, cfg);
-		if (catalogPublished && fullFingerprint(defs) === fullFingerprint(catalogDefs)) return;
 
 		const beforeCaps = new Map(catalogPublished ? catalogDefs.map((d) => [d.id, capFingerprint(d)]) : []);
 		const afterCaps = new Map(defs.map((d) => [d.id, capFingerprint(d)]));
 		const added = [...afterCaps.keys()].filter((id) => !beforeCaps.has(id));
 		const removed = [...beforeCaps.keys()].filter((id) => !afterCaps.has(id));
 		const changed = [...afterCaps.keys()].filter((id) => beforeCaps.has(id) && beforeCaps.get(id) !== afterCaps.get(id));
+		if (catalogPublished && added.length === 0 && removed.length === 0 && changed.length === 0) return;
 
 		const prevDefs = catalogDefs;
 		const prevPublished = catalogPublished;
@@ -707,7 +756,7 @@ export default async function (pi: ExtensionAPI) {
 			schedulePoll(ctx);
 			return;
 		}
-		if (inFlightPoll) {
+		while (inFlightPoll) {
 			if (!opts.force) return inFlightPoll;
 			await inFlightPoll;
 			if (!isCurrent(myEpoch, opts.signal)) return;
@@ -833,7 +882,13 @@ export default async function (pi: ExtensionAPI) {
 
 	async function fetchFleetLines(activeCfg: RadianceConfig, signal: AbortSignal): Promise<string[]> {
 		if (!activeCfg.showFleet) return [];
-		const res = await getJson<Fleet>(`${serverRoot(activeCfg.baseUrl)}/admin/fleet`, activeCfg.apiKey, REQUEST_TIMEOUT_MS, signal);
+		const res = await getJson<Fleet>(
+			`${serverRoot(activeCfg.baseUrl)}/admin/fleet`,
+			activeCfg.apiKey,
+			activeCfg.headers,
+			REQUEST_TIMEOUT_MS,
+			signal,
+		);
 		if (!res.ok || !res.data.cards) return [];
 		const head = `radiance ${res.data.version ?? "?"} · up ${Math.round((res.data.uptime_s ?? 0) / 60)}min`;
 		const gpus = res.data.cards.map((c) =>
@@ -861,7 +916,7 @@ export default async function (pi: ExtensionAPI) {
 		handler: async (args, ctx) => {
 			const myEpoch = epoch;
 			const signal = sessionAbort.signal;
-			cfg = await loadConfig(ctx.cwd);
+			cfg = await loadConfig(ctx.cwd, ctx);
 			if (!isCurrent(myEpoch)) return;
 			syncRegistrationForConfig();
 			if (!cfg.enabled) {
@@ -875,6 +930,10 @@ export default async function (pi: ExtensionAPI) {
 				return;
 			}
 			const activeCfg = cfg;
+			while (inFlightPoll) {
+				await inFlightPoll;
+				if (!isCurrent(myEpoch) || cfg !== activeCfg) return;
+			}
 			const res = await fetchSnapshot(activeCfg, signal);
 			if (!isCurrent(myEpoch) || cfg !== activeCfg) return;
 			if (!res.ok) {
@@ -933,7 +992,7 @@ export default async function (pi: ExtensionAPI) {
 		const myEpoch = epoch;
 		const startupSignal = AbortSignal.timeout(STARTUP_TIMEOUT_MS);
 
-		cfg = await loadConfig(ctx.cwd);
+		cfg = await loadConfig(ctx.cwd, ctx);
 		if (!isCurrent(myEpoch)) return;
 		const configChanged = syncRegistrationForConfig();
 		if (!isConfigured(cfg)) {
