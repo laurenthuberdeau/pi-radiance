@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3] - 2026-12-22
+
+- Removed redundant active model name from the footer status (`rad ● loaded · N up/M cold`).
+- Added SVG preview image for `README.md` and the Pi package gallery (`pi.image`).
+- Added MIT `LICENSE` file.
+- Improved installation instructions, `package.json` description, and `README.md` wording.
+
 ## [0.1.2] - 2026-12-22
 
 - Show live model status (`● loaded`, `◐ loading`, `○ cold`, etc.) in `/model`.
