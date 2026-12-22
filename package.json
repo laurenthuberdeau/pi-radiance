@@ -4,6 +4,14 @@
   "description": "Pi extension for Radiance multi-model inference servers: live model catalog, resident/cold status, warm-model startup, and automatic reasoning effort mapping.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/laurenthuberdeau/pi-radiance.git"
+  },
+  "homepage": "https://github.com/laurenthuberdeau/pi-radiance#readme",
+  "bugs": {
+    "url": "https://github.com/laurenthuberdeau/pi-radiance/issues"
+  },
   "keywords": [
     "pi-package",
     "pi-coding-agent",
