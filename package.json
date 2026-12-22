@@ -1,6 +1,6 @@
 {
   "name": "pi-radiance",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Pi extension for Radiance multi-model inference servers: live model catalog, resident/cold status, warm-model startup, and automatic reasoning effort mapping.",
   "type": "module",
   "license": "MIT",

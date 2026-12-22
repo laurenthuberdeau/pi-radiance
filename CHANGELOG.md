@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2] - 2026-12-22
+
+- Show live model status (`● loaded`, `◐ loading`, `○ cold`, etc.) in `/model`.
+- Added `notifyOnCatalogChange` option (default `false`) to keep model list diff notifications quiet by default.
+- Improved user-facing messages.
+- Documented all `pi-radiance.json` options and refreshed `README.md`.
+
 ## [0.1.1] - 2026-12-22
 
 - Added `repository`, `homepage`, and `bugs` links to `package.json`.
