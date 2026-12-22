@@ -398,28 +398,47 @@ function thinkingFrom(card: ModelCard): Record<string, unknown> {
 	return { reasoning: true, thinkingLevelMap: map, compat: { supportsReasoningEffort: true } };
 }
 
+function stateLabel(state: ModelStatus | undefined): string {
+	return state === "resident" ? "loaded" : (state ?? "?");
+}
+
+function modelDisplayName(card: ModelCard): string {
+	const base = typeof card.metadata?.display_name === "string" ? card.metadata.display_name : card.id;
+	return card.state ? `${base} · ${icon(card.state)} ${stateLabel(card.state)}` : base;
+}
+
 function cardsToModels(cards: ModelCard[], cfg: RadianceConfig): ProviderModelConfig[] {
-	return cards.filter(isChatCard).map((card) => {
-		const caps = card.capabilities ?? {};
-		const contextWindow = typeof card.max_model_len === "number" && card.max_model_len > 0 ? card.max_model_len : FALLBACK_CONTEXT;
-		const name = typeof card.metadata?.display_name === "string" ? card.metadata.display_name : card.id;
-		return {
-			id: card.id,
-			name,
-			api: cfg.api,
-			baseUrl: cfg.baseUrl,
-			input: caps.image === true ? ["text", "image"] : ["text"],
-			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-			contextWindow,
-			maxTokens: Math.min(FALLBACK_MAX_TOKENS, contextWindow),
-			...thinkingFrom(card),
-		} as ProviderModelConfig;
-	});
+	return cards
+		.filter(isChatCard)
+		.sort(
+			(a, b) =>
+				STATUS_ORDER.indexOf(a.state ?? "cold") - STATUS_ORDER.indexOf(b.state ?? "cold") ||
+				a.id.localeCompare(b.id),
+		)
+		.map((card) => {
+			const caps = card.capabilities ?? {};
+			const contextWindow = typeof card.max_model_len === "number" && card.max_model_len > 0 ? card.max_model_len : FALLBACK_CONTEXT;
+			return {
+				id: card.id,
+				name: modelDisplayName(card),
+				api: cfg.api,
+				baseUrl: cfg.baseUrl,
+				input: caps.image === true ? ["text", "image"] : ["text"],
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+				contextWindow,
+				maxTokens: Math.min(FALLBACK_MAX_TOKENS, contextWindow),
+				...thinkingFrom(card),
+			} as ProviderModelConfig;
+		});
 }
 
 function capFingerprint(def: ProviderModelConfig): string {
 	const r = def as unknown as Record<string, unknown>;
 	return JSON.stringify([r.id, r.input ?? null, r.reasoning ?? null, r.thinkingLevelMap ?? null, r.contextWindow ?? null]);
+}
+
+function displayFingerprint(defs: ProviderModelConfig[]): string {
+	return defs.map((d) => `${d.id}\0${d.name}`).join("\n");
 }
 
 /** Returning undefined leaves pi's model list untouched on failed refresh (unlike [], which clears it). */
@@ -565,7 +584,8 @@ export default async function (pi: ExtensionAPI) {
 		const added = [...afterCaps.keys()].filter((id) => !beforeCaps.has(id));
 		const removed = [...beforeCaps.keys()].filter((id) => !afterCaps.has(id));
 		const changed = [...afterCaps.keys()].filter((id) => beforeCaps.has(id) && beforeCaps.get(id) !== afterCaps.get(id));
-		if (catalogPublished && added.length === 0 && removed.length === 0 && changed.length === 0) return;
+		const displayChanged = displayFingerprint(defs) !== displayFingerprint(catalogDefs);
+		if (catalogPublished && added.length === 0 && removed.length === 0 && changed.length === 0 && !displayChanged) return;
 
 		const prevDefs = catalogDefs;
 		const prevPublished = catalogPublished;
