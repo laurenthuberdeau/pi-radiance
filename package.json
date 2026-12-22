@@ -23,6 +23,9 @@
     "README.md",
     "CHANGELOG.md"
   ],
+  "scripts": {
+    "release": "./scripts/release.sh"
+  },
   "pi": {
     "extensions": [
       "./radiance.ts"
