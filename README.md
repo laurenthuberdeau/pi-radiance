@@ -4,9 +4,9 @@ A lightweight [Pi](https://pi.dev) extension for the
 [Radiance](https://codeberg.org/StillDeadcode/radiance) inference engine.
 
 - **Model discovery**: Populates Pi's model list with the models listed by Radiance.
-- **Live status**: Shows current model states (loaded/loading/cold).
+- **Live status**: Shows available model states (loaded/loading/cold).
 - **Model reload guardrails**: Starts new sessions on an already-loaded model,
-  and warns before requests to a cold model that would evict another model.
+  and warns before requests to a cold model.
 
 ![pi-radiance model selector and status bar](https://raw.githubusercontent.com/laurenthuberdeau/pi-radiance/master/assets/preview.svg)
 
