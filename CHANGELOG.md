@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.1] - 2026-12-22
+
+- Added `repository`, `homepage`, and `bugs` links to `package.json`.
+
 ## [0.1.0] - 2026-12-22
 
 - Initial release of `pi-radiance` extension.
