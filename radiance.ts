@@ -18,6 +18,7 @@
  *   "notifyOnCold": true,
  *   "notifyOnEviction": true,
  *   "notifyOnOtherLoad": true,
+ *   "notifyOnCatalogChange": false,
  *   "notifyThinkingLevel": true,
  *   "preferWarmModel": true,
  *   "showFleet": true,
@@ -57,6 +58,7 @@ interface UserConfig {
 	notifyOnCold: boolean;
 	notifyOnEviction: boolean;
 	notifyOnOtherLoad: boolean;
+	notifyOnCatalogChange: boolean;
 	notifyThinkingLevel: boolean;
 	preferWarmModel: boolean;
 	showFleet: boolean;
@@ -84,6 +86,7 @@ const DEFAULTS: UserConfig = {
 	notifyOnCold: true,
 	notifyOnEviction: true,
 	notifyOnOtherLoad: true,
+	notifyOnCatalogChange: false,
 	notifyThinkingLevel: true,
 	preferWarmModel: true,
 	showFleet: true,
@@ -606,7 +609,9 @@ export default async function (pi: ExtensionAPI) {
 		]
 			.filter(Boolean)
 			.join(" ");
-		if (prevPublished && diff) notifyCool(ctx, `catalog|${diff}`, "info", `Radiance model list changed: ${diff}.`);
+		if (cfg.notifyOnCatalogChange && prevPublished && diff) {
+			notifyCool(ctx, `catalog|${diff}`, "info", `Radiance model list changed: ${diff}.`);
+		}
 	}
 
 	// --- status bar & warnings ---------------------------------------------

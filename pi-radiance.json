@@ -5,6 +5,7 @@
   "notifyOnCold": true,
   "notifyOnEviction": true,
   "notifyOnOtherLoad": true,
+  "notifyOnCatalogChange": false,
   "notifyThinkingLevel": true,
   "preferWarmModel": true,
   "showFleet": true,
