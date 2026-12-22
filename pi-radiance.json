@@ -1,0 +1,12 @@
+{
+  "provider": "local",
+  "pollMs": 20000,
+  "activePollMs": 4000,
+  "notifyOnCold": true,
+  "notifyOnEviction": true,
+  "notifyOnOtherLoad": true,
+  "notifyThinkingLevel": true,
+  "preferWarmModel": true,
+  "showFleet": true,
+  "enabled": true
+}
