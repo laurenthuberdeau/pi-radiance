@@ -656,7 +656,7 @@ export default async function (pi: ExtensionAPI) {
 				ctx,
 				`loading|${card.id}|${why}`,
 				"info",
-				`${card.id} is loading on the Radiance server (${progressText(card) || "starting"}). First request queues behind it.`,
+				`${card.id} is loading (${progressText(card) || "starting"}).`,
 				Infinity,
 			);
 			return;
@@ -666,26 +666,26 @@ export default async function (pi: ExtensionAPI) {
 				ctx,
 				`failed|${card.id}|${why}`,
 				"error",
-				`${card.id} failed to load on the Radiance server. Check the Radiance logs; other models remain usable.`,
+				`${card.id} failed to load. Check the Radiance logs; other models remain usable.`,
 				Infinity,
 			);
 			return;
 		}
 		if (state === "closing") {
-			notifyCool(ctx, `closing|${card.id}|${why}`, "info", `${card.id} is closing on the Radiance server.`, Infinity);
+			notifyCool(ctx, `closing|${card.id}|${why}`, "info", `${card.id} is closing.`, Infinity);
 			return;
 		}
 
 		if (!cfg.notifyOnCold) return;
 
 		const others = residentCards(snapshot).filter((c) => c.id !== card.id);
+		if (others.length === 0) return;
 		const verb = state === "parked" ? "parked (weights in host RAM)" : "cold";
 		notifyCool(
 			ctx,
 			`cold|${card.id}|${state}`,
 			"warning",
-			`${card.id} is ${verb} — your first request loads it and may evict ${shortList(others)}. ` +
-				`Currently resident: ${shortList(residentCards(snapshot))}.`,
+			`${card.id} is ${verb} — your first request loads it and may evict ${shortList(others)}.`,
 		);
 	}
 
@@ -708,7 +708,7 @@ export default async function (pi: ExtensionAPI) {
 			ctx,
 			`effort|${card.id}|${level}`,
 			"warning",
-			`${card.id} rejects reasoning_effort "${want}" — the server allows: ${allowed.join(", ")}. Current thinking level: ${level}.`,
+			`${card.id} rejects reasoning_effort "${want}" — the server accepts: ${allowed.join(", ")}. Current thinking level: ${level}.`,
 		);
 	}
 
@@ -724,18 +724,19 @@ export default async function (pi: ExtensionAPI) {
 					ctx,
 					`loading|${card.id}`,
 					"info",
-					`${card.id} started loading on the Radiance server${progressText(card) ? ` (${progressText(card)})` : ""}; your next request queues behind it.`,
+					`${card.id} started loading${progressText(card) ? ` (${progressText(card)})` : ""}.`,
 					60_000,
 				);
 			} else if (cfg.notifyOnEviction && isCurrent && before === "resident" && (card.state === "cold" || card.state === "parked")) {
 				const ttl = typeof card.ttl_seconds === "number" && card.ttl_seconds > 0 ? ` (idle TTL ${Math.round(card.ttl_seconds)}s)` : "";
 				const others = residentCards(next).filter((c) => c.id !== card.id);
+				const evict = others.length > 0 ? ` and may evict ${shortList(others)}` : "";
 				notifyCool(
 					ctx,
 					`evict|${card.id}|${card.state}`,
 					"warning",
 					`${card.id} was ${card.state === "parked" ? "parked" : "evicted"} while selected${ttl}. ` +
-						`The next request pays the load and may evict ${shortList(others)}.`,
+						`The next request will reload the model${evict}.`,
 				);
 			} else if (cfg.notifyOnOtherLoad && !isCurrent && card.state === "resident" && (before === "cold" || before === "loading" || before === "parked")) {
 				const mine = currentId ? next.byId.get(currentId)?.state : undefined;
@@ -744,7 +745,7 @@ export default async function (pi: ExtensionAPI) {
 					ctx,
 					`${before === "parked" ? "restore" : "otherload"}|${card.id}`,
 					"info",
-					`${card.id} is now resident on the Radiance server (${verb})${currentId ? `; ${currentId} is ${mine ?? "unknown"}.` : "."}`,
+					`${card.id} is now loaded (${verb})${currentId ? `; ${currentId} is ${mine ? stateLabel(mine) : "unknown"}.` : "."}`,
 					3 * 60_000,
 				);
 			}
@@ -864,7 +865,7 @@ export default async function (pi: ExtensionAPI) {
 				continue;
 			}
 			if (!isCurrent(myEpoch, signal)) return false;
-			notify(ctx, "info", `${card.id} is warm on the Radiance server — started there instead of ${previous.id} (${wasState}).`);
+			notify(ctx, "info", `${card.id} is warm — started there instead of ${previous.id} (${wasState}).`);
 			return true;
 		}
 		return false;
@@ -880,10 +881,10 @@ export default async function (pi: ExtensionAPI) {
 		const header = ["MODEL", "STATE", "CTX", "TP", "EFFORTS", "TOOLS", "IMG"];
 		const body = rows.map((row) => {
 			const caps = row.capabilities;
-			const stateLabel = row.state === "loading" ? `${row.state} ${progressText(row)}`.trim() : (row.state ?? "?");
+			const statusText = row.state === "loading" ? `loading ${progressText(row)}`.trim() : stateLabel(row.state);
 			return [
 				row.id,
-				`${icon(row.state)} ${stateLabel}${row.pinned ? " pinned" : ""}`,
+				`${icon(row.state)} ${statusText}${row.pinned ? " pinned" : ""}`,
 				fmtCtx(row.max_model_len),
 				row.tp ? String(row.tp) : "-",
 				caps?.reasoning_efforts ? caps.reasoning_efforts.join(",") : caps?.reasoning ? "any" : "-",
@@ -901,7 +902,7 @@ export default async function (pi: ExtensionAPI) {
 			widths.map((w) => "-".repeat(w)).join("  "),
 			...body.map(line),
 			"",
-			`resident: ${shortList(residentCards(snap), 99)} · cold/parked: ${coldCount}`,
+			`loaded: ${shortList(residentCards(snap), 99)} · cold/parked: ${coldCount}`,
 		].join("\n");
 	}
 
@@ -930,11 +931,11 @@ export default async function (pi: ExtensionAPI) {
 	}
 
 	pi.registerCommand("radiance", {
-		description: "Show Radiance server model states (resident/cold/loading), context, capabilities",
+		description: "Show Radiance server model states (loaded/cold/loading), context, capabilities",
 		getArgumentCompletions: (prefix: string) => {
 			if (!snapshot || snapshot.cards.length === 0) return null;
 			const items = snapshot.cards
-				.map((c) => ({ value: c.id, label: `${c.id} — ${c.state ?? "?"}` }))
+				.map((c) => ({ value: c.id, label: `${c.id} — ${stateLabel(c.state)}` }))
 				.filter((item) => item.value.startsWith(prefix));
 			return items.length > 0 ? items : null;
 		},
@@ -1004,7 +1005,7 @@ export default async function (pi: ExtensionAPI) {
 			ctx,
 			`effort-fix|${ctx.model.id}|${sent}|${fixed}`,
 			"warning",
-			`${ctx.model.id} does not take reasoning_effort "${sent}"; the server takes ${allowed.join(", ")}, so this request used "${fixed}".`,
+			`${ctx.model.id} does not accept reasoning_effort "${sent}" (accepts: ${allowed.join(", ")}); using "${fixed}".`,
 		);
 		return { ...record, reasoning_effort: fixed };
 	});
