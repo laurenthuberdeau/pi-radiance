@@ -3,15 +3,36 @@
 A lightweight [Pi](https://pi.dev) extension for the
 [Radiance](https://codeberg.org/StillDeadcode/radiance) inference engine.
 
-- **Dynamic model listing**: Populates your pi's model list with the models listed by Radiance.
-- **Periodic polling**: Polls `/v1/models` to track model status in real-time (loaded/unloaded).
-- **Warm-model startup**: Starts sessions on an already-loaded model when available to avoid cold loads and evicting other users.
-- **Status & guardrails**: Shows live footer status (`rad ● <model> · N up/M cold`) and warns before using cold/parked/evicted models.
+
+- **Dynamic model listing**: Populates Pi's model list with the models listed by Radiance.
+- **Real-time status**: Shows current model states (loaded/unloaded).
+- **Warm-model startup**: Starts sessions on a loaded model when possible to
+  avoid cold loads and evicting other users.
 
 ## Install
 
-```bash
+```shell
 pi install npm:pi-radiance
+```
+
+Then create `<pi-agent-dir>/pi-radiance.json` (`~/.pi/agent/pi-radiance.json` by
+default) pointing to the provider name you use in `models.json` for your
+Radiance server:
+
+```json
+{
+  "provider": "local"
+}
+```
+
+If you use `enabledModels` in `<pi-agent-dir>/settings.json` (or
+`~/.pi/agent/settings.json` by default), include a wildcard for your provider
+(e.g. `"local/*"`) so dynamically discovered models appear in `/model`:
+
+```json
+{
+  "enabledModels": ["local/*"]
+}
 ```
 
 ## Configuration
@@ -33,33 +54,10 @@ Connection details (`baseUrl`, `api`, `apiKey`, `headers`) are read from
 }
 ```
 
-If you use `enabledModels` in `<pi-agent-dir>/settings.json`, include a wildcard for your provider (e.g. `"local/*"`) so dynamically discovered models appear in `/model`:
-
-```json
-{
-  "enabledModels": ["local/*"]
-}
-```
-
 ### 2. Extension options (`pi-radiance.json`, optional)
 
-Loaded from `<pi-agent-dir>/pi-radiance.json` and overridden by `<project>/.pi/pi-radiance.json`:
-
-```json
-{
-  "provider": "local",
-  "pollMs": 20000,
-  "activePollMs": 4000,
-  "notifyOnCold": true,
-  "notifyOnEviction": true,
-  "notifyOnOtherLoad": true,
-  "notifyOnCatalogChange": false,
-  "notifyThinkingLevel": true,
-  "preferWarmModel": true,
-  "showFleet": true,
-  "enabled": true
-}
-```
+Loaded from `<pi-agent-dir>/pi-radiance.json` and overridden by
+`<project>/.pi/pi-radiance.json`.
 
 | Option | Default | Description |
 | :--- | :--- | :--- |
@@ -79,5 +77,5 @@ Loaded from `<pi-agent-dir>/pi-radiance.json` and overridden by `<project>/.pi/p
 
 - `/model` — Browse live models discovered from the Radiance server.
 - `/radiance [filter]` — Show all models, states
-  (`loaded`/`loading`/`parked`/`cold`/`failed`), context sizes, tensor
+  (`loaded`/`loading`/`parked`/`cold`/`failed`/`closing`), context sizes, tensor
   parallelism, capabilities, and GPU fleet stats.
