@@ -630,13 +630,12 @@ export default async function (pi: ExtensionAPI) {
 		const tone =
 			state === "resident" ? "success" : state === "loading" ? "accent" : state === "failed" ? "error" : "warning";
 
+		const statusText = state === "loading" ? progressText(card) || "loading" : stateLabel(state);
 		const parts = [
 			theme.fg("dim", "rad "),
-			ctx.model ? theme.fg(tone, `${icon(state)} ${ctx.model.id}`) : theme.fg("dim", "radiance"),
+			theme.fg(tone, `${icon(state)} ${statusText}`),
+			theme.fg("dim", ` · ${loaded} up/${cold} cold`),
 		];
-		if (state === "loading") parts.push(theme.fg("dim", ` ${progressText(card)}`));
-		else if (state && state !== "resident") parts.push(theme.fg("dim", ` ${state}`));
-		parts.push(theme.fg("dim", ` · ${loaded} up/${cold} cold`));
 		ctx.ui.setStatus(STATUS_KEY, parts.join(""));
 	}
 
