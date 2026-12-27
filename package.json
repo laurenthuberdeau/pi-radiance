@@ -24,7 +24,9 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "release": "./scripts/release.sh"
+    "release": "./scripts/release.sh",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "pi": {
     "extensions": [
@@ -34,6 +36,14 @@
   },
   "engines": {
     "node": ">=20.3.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "1.12.0",
+    "@earendil-works/pi-coding-agent": "1.12.0",
+    "@types/node": "^20.19.43",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12"
   },
   "peerDependencies": {
     "@earendil-works/pi-ai": "*",

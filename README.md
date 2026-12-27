@@ -80,3 +80,12 @@ Loaded from `<pi-agent-dir>/pi-radiance.json` and overridden by
 - `/radiance [filter]` — Show all models, states
   (`loaded`/`loading`/`parked`/`cold`/`failed`/`closing`), context sizes, tensor
   parallelism, capabilities, and GPU fleet stats.
+
+## Thinking and reasoning
+
+When Pi's thinking level is `off`, requests for discovered Radiance models with
+reasoning support include `thinking_budget: 0`. This suppresses reasoning
+output when templates ignore `reasoning_effort: "none"`. Existing
+explicit reasoning budgets are preserved, and models without reasoning support
+are left unchanged. Other thinking levels retain the existing
+`reasoning_effort` mapping.

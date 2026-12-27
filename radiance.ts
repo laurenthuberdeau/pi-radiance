@@ -376,6 +376,25 @@ function nearestEffort(allowed: string[], want: string): string | undefined {
 	return upward[0] ?? [...candidates].sort((a, b) => rank(b) - rank(a))[0];
 }
 
+function hasExplicitThinkingBudget(record: Record<string, unknown>): boolean {
+	const fields = ["thinking_token_budget", "thinking_budget", "thinking_budget_tokens", "reasoning_budget", "reasoning_budget_tokens"];
+	if (fields.some((field) => record[field] != null)) return true;
+
+	const grouped = [
+		["reasoning", "max_tokens"],
+		["thinking", "budget_tokens"],
+	] as const;
+	return grouped.some(([outer, inner]) => {
+		const value = record[outer];
+		return (
+			value !== null &&
+			typeof value === "object" &&
+			!Array.isArray(value) &&
+			(value as Record<string, unknown>)[inner] != null
+		);
+	});
+}
+
 // ---------------------------------------------------------------------------
 // Model conversion (Radiance cards -> pi provider models)
 // ---------------------------------------------------------------------------
@@ -994,19 +1013,21 @@ export default async function (pi: ExtensionAPI) {
 		const payload = event.payload;
 		if (!payload || typeof payload !== "object" || Array.isArray(payload)) return undefined;
 		const record = payload as Record<string, unknown>;
+		// Some Radiance templates still produce reasoning for reasoning_effort "none".
+		const zeroBudget = ctx.thinkingLevel === "off" && ctx.model.reasoning && !hasExplicitThinkingBudget(record);
 		const sent = record.reasoning_effort;
-		if (typeof sent !== "string") return undefined;
+		if (typeof sent !== "string") return zeroBudget ? { ...record, thinking_budget: 0 } : undefined;
 		const allowed = allowedEfforts(ctx.model.id);
-		if (!allowed || allowed.includes(sent)) return undefined;
+		if (!allowed || allowed.includes(sent)) return zeroBudget ? { ...record, thinking_budget: 0 } : undefined;
 		const fixed = nearestEffort(allowed, sent);
-		if (!fixed) return undefined;
+		if (!fixed) return zeroBudget ? { ...record, thinking_budget: 0 } : undefined;
 		notifyCool(
 			ctx,
 			`effort-fix|${ctx.model.id}|${sent}|${fixed}`,
 			"warning",
 			`${ctx.model.id} does not accept reasoning_effort "${sent}" (accepts: ${allowed.join(", ")}); using "${fixed}".`,
 		);
-		return { ...record, reasoning_effort: fixed };
+		return zeroBudget ? { ...record, reasoning_effort: fixed, thinking_budget: 0 } : { ...record, reasoning_effort: fixed };
 	});
 
 	// --- lifecycle ---------------------------------------------------------

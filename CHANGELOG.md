@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Set `thinking_budget: 0` for Radiance reasoning models when Pi's thinking level is `off`, while preserving explicit budgets and non-reasoning models.
+
 ## [0.1.3] - 2026-12-22
 
 - Removed redundant active model name from the footer status (`rad ● loaded · N up/M cold`).
